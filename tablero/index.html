@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vigilancia Quebrada San Ildefonso</title>
+<meta name="claude:search" content="Tablero web que muestra los puntos de acumulación de residuos registrados con una ficha de campo de KoboToolbox: mapa con calles o satélite con la ubicación GPS de cada punto, galería de fotos, cifras, gráficos, tabla con coordenadas, resultados de una prueba con usuarios y contexto con fuentes. Diseño claro con franja azul profundo y tarjetas blancas, al estilo de un panel de monitoreo ambiental.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+/* VOICE work: panel de monitoreo para junta vecinal, municipalidad y docente
+   IDEA la hoja de inspección de una oficina de gestión de riesgo, con el cauce como hilo azul
+   PICTURE el mapa real del recorrido con cada punto GPS coloreado por su posición respecto al cauce
+   COLOUR franja azul cauce #0d3b66, fondo blanco y arena clara #f5f1ea, tinta #1b222b, azul/naranja/verde para ubicación
+   TYPE Inter Tight + Inter
+   LAYOUT laptop: franja de título, cifras, mapa 62% + ficha del punto 38%, galería; teléfono: todo apilado */
+:root{color-scheme:light;--bg:#ffffff;--sand:#f5f1ea;--ink:#1b222b;--mute:#5a6470;--rule:#e3ded5;--cauce:#0d3b66;--cauce2:#164e86;--c1:#257de0;--c2:#f47230;--c3:#00a37a;--c4:#8b939c;--warn:#fff3d6;--warnink:#6b4a00;--plane:#f5f1ea}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+.band{padding-block:clamp(22px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums}
+.panel{background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:18px}
+.panel h3{font-size:19px;margin-bottom:4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+button,.filebtn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:hover,.filebtn:hover{border-color:var(--ink)}
+button:focus-visible,.filebtn:focus-within{outline:2px solid var(--c1);outline-offset:2px}
+button.primary{background:var(--cauce);color:#fff;border-color:var(--cauce)}
+select{font:15px Inter,sans-serif;min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--cauce);color:#fff;padding-bottom:clamp(64px,7vw,92px);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;left:-5%;right:-5%;bottom:-2px;height:46px;background:var(--bg);clip-path:path("M0 30 C 180 0, 360 46, 560 22 S 940 0, 1240 26 S 1700 40, 2000 18 L 2000 60 L 0 60 Z")}
+.hero .eyebrow{font-size:15px;color:#bcd3ea;margin:0 0 8px}
+.hero h1{font-size:clamp(32px,4.4vw,52px);font-weight:700;max-width:18ch}
+.hero p.lead{margin:12px 0 0;color:#dbe7f3;max-width:62ch;font-size:17px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;font-size:14px;color:#bcd3ea}
+details.admin{margin-top:18px;max-width:900px}
+details.admin summary{cursor:pointer;font-weight:600;color:#fff;font-size:15px;list-style:none;display:inline-flex;gap:8px;align-items:center;min-height:40px;padding:0 14px;border:1px solid #4f7aa6;border-radius:8px}
+details.admin summary::-webkit-details-marker{display:none}
+details.admin[open] summary{background:#ffffff1a}
+.loads{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.loads .filebtn,.loads button{background:#ffffff;color:var(--ink);border-color:#ffffff}
+.loads button.primary{background:#f2b84b;color:#1b222b;border-color:#f2b84b}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.status{margin-top:10px;font-size:14px;color:#dbe7f3}
+</style>
+<header class="band hero">
+ <div class="wrap">
+  <p class="eyebrow">El Porvenir, Trujillo · Sistema de vigilancia ciudadana</p>
+  <h1>Basura y desmonte en la Quebrada San Ildefonso</h1>
+  <p class="lead">Cada punto fue registrado en campo con una ficha en el celular: ubicación GPS, foto, tipo de residuo y tamaño aproximado.</p>
+  <div class="meta"><span id="metaFuente">Cargando datos…</span><span>Grupo 7 · MADES 2026-II · UPAO</span></div>
+  <details class="admin">
+   <summary>Cargar o actualizar datos</summary>
+   <div class="loads">
+    <label class="filebtn">Cargar puntos (CSV)<input id="fPuntos" type="file" accept=".csv,text/csv"></label>
+    <label class="filebtn">Cargar usabilidad (CSV)<input id="fUsab" type="file" accept=".csv,text/csv"></label>
+    <label class="filebtn">Cargar fotos<input id="fFotos" type="file" accept="image/*" multiple></label>
+    <button id="bDemo">Ver ejemplo</button>
+    <button id="bCopy">Copiar resumen para el informe</button>
+    <button id="bSave" class="primary" hidden>Guardar en la web</button>
+    <button id="bClear" hidden>Borrar datos guardados</button>
+   </div>
+   <div id="status" class="status">Cargando datos…</div>
+   <div id="cloud" class="status"></div>
+  </details>
+ </div>
+</header>
+
+<style>
+.demo{display:none;margin:0 auto 16px;max-width:1240px;padding:12px 16px;border-radius:10px;background:var(--warn);color:var(--warnink);font-weight:600;font-size:15px}
+.demo.on{display:block}
+.gpswarn{display:none;margin:0 auto 16px;max-width:1240px;padding:12px 16px;border-radius:10px;background:#fde8e6;color:#8a1f12;font-size:15px}
+.gpswarn.on{display:block}
+.top{margin-top:clamp(-70px,-5vw,-48px);position:relative;z-index:2}
+.finding{font-size:clamp(22px,2.6vw,30px);margin:0 0 14px;background:var(--bg);padding:18px 20px;border-radius:12px;border:1px solid var(--rule);box-shadow:0 1px 0 var(--rule)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.kpi{background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:16px}
+.kpi b{display:block;font:700 clamp(26px,3vw,38px)/1.05 "Inter Tight",sans-serif;letter-spacing:-.02em;color:var(--cauce)}
+.kpi span{color:var(--mute);font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0 0;font-size:14px;color:var(--mute)}
+.filters label{display:flex;gap:8px;align-items:center}
+@media(max-width:980px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band top" style="padding-top:0;padding-bottom:12px">
+ <div class="wrap">
+  <div id="demo" class="demo">Datos ficticios de demostración. No representan la quebrada ni deben usarse en el informe.</div>
+  <div id="gpswarn" class="gpswarn"></div>
+  <h2 class="finding" id="finding">Cargando datos…</h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="filters">
+   <label>Sector <select id="selSector"><option value="">Todos</option></select></label>
+   <label>Ubicación <select id="selUbic"><option value="">Todas</option></select></label>
+   <label>Tipo <select id="selTipo"><option value="">Todos</option></select></label>
+   <button id="bReset" style="min-height:40px">Quitar filtros</button>
+  </div>
+ </div>
+</section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+#map{height:520px;border-radius:10px;background:var(--sand);z-index:1}
+.mapbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:center;margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:2px solid #fff;box-shadow:0 0 0 1px #0003}
+.maptip{font-size:13px;color:var(--mute)}
+.detail .ph{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--sand);display:block}
+.nophoto{width:100%;aspect-ratio:4/3;border-radius:10px;background:var(--sand);display:grid;place-items:center;color:var(--mute);font-size:14px;text-align:center;padding:14px}
+.detail dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0;font-size:15px}
+.detail dt{color:var(--mute)}
+.detail dd{margin:0}
+.gpsbox{background:var(--sand);border-radius:10px;padding:12px 14px;font-size:15px;margin-bottom:12px}
+.gpsbox b{font-family:"Inter Tight",sans-serif;font-size:18px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;color:#fff}
+.leaflet-popup-content{font:14px Inter,sans-serif;margin:10px 12px}
+.leaflet-popup-content img{width:180px;height:120px;object-fit:cover;border-radius:6px;display:block;margin-bottom:6px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}#map{height:420px}}
+</style>
+<section class="band" style="padding-top:12px">
+ <div class="wrap main">
+  <div class="panel">
+   <h3>Dónde se tomaron los datos</h3>
+   <p class="sub">Cada círculo es un punto registrado con el GPS del celular. Su tamaño indica el área aproximada y su color, dónde está respecto al cauce.</p>
+   <div id="map" role="region" aria-label="Mapa de los puntos registrados"></div>
+   <div class="mapbar"><div class="legend" id="legend"></div><span class="maptip" id="maptip">Cambie entre mapa y satélite con el botón de capas.</span></div>
+  </div>
+  <div class="panel detail" id="detail"><h3>Detalle del punto</h3><p class="sub">Toque un punto del mapa, una foto o una fila de la tabla.</p></div>
+ </div>
+</section>
+
+<style>
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--bg);cursor:pointer;text-align:left;padding:0;display:block;font:inherit;color:inherit}
+.card:hover{border-color:var(--ink)}
+.card.sel{outline:3px solid var(--cauce);outline-offset:-1px}
+.card .ph,.card .nophoto{border-radius:0;aspect-ratio:4/3;width:100%;height:auto;object-fit:cover;display:block}
+.card .cb{padding:10px 12px 12px}
+.card .cb b{font-family:"Inter Tight",sans-serif;font-size:17px}
+.card .cb small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.galband{background:var(--sand)}
+</style>
+<section class="band galband">
+ <div class="wrap">
+  <h2 style="font-size:clamp(24px,2.8vw,32px);margin-bottom:6px">Fotos del recorrido</h2>
+  <p class="sub" id="galSub">Las fotos se muestran cuando están cargadas.</p>
+  <div class="gallery" id="gallery"></div>
+ </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(7em,11em) minmax(0,1fr) max-content;gap:10px;align-items:center;font-size:15px}
+.bar .track{height:18px;background:var(--sand);border-radius:4px;overflow:hidden}
+.bar .fill{height:100%;border-radius:0 4px 4px 0}
+.bar .v{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(6em,8em) minmax(0,1fr) max-content}}
+</style>
+<section class="band">
+ <div class="wrap two">
+  <div class="panel"><h3>Área por ubicación respecto al cauce</h3><p class="sub">m² aproximados (largo × ancho) y número de puntos</p><div class="bars" id="barUbic"></div></div>
+  <div class="panel"><h3>Puntos por tipo de residuo</h3><p class="sub">Un punto puede tener más de un tipo</p><div class="bars" id="barTipo"></div></div>
+ </div>
+</section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{color:var(--mute);font-weight:500;background:var(--sand)}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr.sel{background:#eaf1f8}
+</style>
+<section class="band" style="padding-top:0">
+ <div class="wrap panel">
+  <h3>Datos registrados</h3>
+  <p class="sub" id="tableSub">Sin datos.</p>
+  <div class="scroll"><table><thead><tr><th>Punto</th><th>Fecha</th><th>Sector</th><th>Ubicación</th><th>Tipo</th><th class="r">Área (m²)</th><th class="r">Latitud</th><th class="r">Longitud</th><th class="r">Precisión GPS</th><th>Vectores</th><th>Quema</th><th>Relleno</th></tr></thead><tbody id="tbody"></tbody></table></div>
+ </div>
+</section>
+
+<style>
+.usab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px}
+.quotes{margin:0;padding-left:18px;font-size:15px}
+.quotes li{margin-bottom:6px}
+@media(max-width:760px){.usab{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="padding-top:0">
+ <div class="wrap panel">
+  <h3>Prueba con usuarios</h3>
+  <p class="sub" id="usabSub">Aún no hay resultados de la prueba con usuarios.</p>
+  <div class="usab"><div class="bars" id="barUsab"></div><div id="usabText"></div></div>
+ </div>
+</section>
+
+<style>
+.ctx{background:var(--sand)}
+.ctx h2{font-size:clamp(24px,2.8vw,32px);margin-bottom:6px}
+.ctx .lead{color:var(--mute);margin:0 0 18px;max-width:75ch}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fact{background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.fact b{font:700 clamp(24px,2.6vw,32px)/1.1 "Inter Tight",sans-serif;letter-spacing:-.02em;color:var(--cauce)}
+.fact span{font-size:15px}
+.fact a,.tl a,.ref a{font-size:13px;color:var(--mute)}
+.ctx2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.tl{list-style:none;margin:0;padding:0;border-left:2px solid var(--rule)}
+.tl li{position:relative;padding:0 0 14px 18px}
+.tl li::before{content:"";position:absolute;left:-6px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--cauce)}
+.tl time{display:block;font-weight:600;font-size:14px;color:var(--mute)}
+.ref th,.ref td{white-space:normal}.ref td.r{white-space:nowrap}
+@media(max-width:860px){.ctx2{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band ctx" style="padding-top:0">
+ <div class="wrap">
+  <h2>Contexto verificado de la quebrada</h2>
+  <p class="lead">Datos públicos de fuentes oficiales y prensa local, para leer los registros de campo. No reemplazan la medición: ninguna fuente publica cuántos puntos de acumulación hay ni cuánto espacio ocupan. Revisados el 9 de diciembre de 2026.</p>
+  <div class="facts">
+   <div class="fact"><b class="num">110 mil</b><span>habitantes en El Porvenir. Alto Trujillo, antes parte del distrito, se cuenta aparte (85 323).</span><a href="https://soltvperu.com/la-libertad-supera-dos-millones-habitantes-censo-2025/" target="_blank" rel="noopener">INEI, Censos 2025 (vía Sol TV)</a></div>
+   <div class="fact"><b class="num">35 diques</b><span>en la quebrada San Ildefonso y un túnel de derivación de 1,5 km hacia la quebrada San Carlos.</span><a href="https://diariocorreo.pe/edicion/la-libertad/proyecto-quebradas-san-idelfonso-y-san-carlos-protegera-a-mas-de-800-mil-trujillanos-frente-a-lluvias-peru-noticia/" target="_blank" rel="noopener">Diario Correo, proyecto ANIN</a></div>
+   <div class="fact"><b class="num">81 %</b><span>avance físico de las obras de prevención en San Ildefonso, según Defensa Civil regional (oct. 2026). La ANIN proyecta 95 % en diciembre.</span><a href="https://canaln.pe/peru/trujillo-arrojan-desmonte-y-basura-quebrada-san-ildefonso-n495808" target="_blank" rel="noopener">Canal N, 22 oct 2026</a></div>
+   <div class="fact"><b class="num">800 mil</b><span>personas de la provincia de Trujillo que el proyecto busca proteger; unas 70 mil en la zona intervenida.</span><a href="https://www.revistaeconomia.com/?p=101815" target="_blank" rel="noopener">Revista Economía, jul 2026</a></div>
+   <div class="fact"><b class="num">feb. 2027</b><span>hasta cuando el ENFEN prevé un Niño Costero de magnitud extraordinaria, con lluvias sobre lo normal en la costa.</span><a href="https://canaln.pe/actualidad/enfen-preve-nino-costero-extraordinario-hasta-febrero-2027-n496577" target="_blank" rel="noopener">ENFEN, Comunicado 21-2026</a></div>
+   <div class="fact"><b class="num">2 a 6 años</b><span>de pena privativa de libertad por arrojar residuos en quebradas, según Defensa Civil regional (la nota no cita la norma).</span><a href="https://diariocorreo.pe/edicion/la-libertad/la-libertad-gobierno-regional-de-la-libertad-despliega-maquinaria-para-limpieza-de-la-quebrada-san-ildefonso-noticia/" target="_blank" rel="noopener">Diario Correo, 21 ene 2026</a></div>
+  </div>
+  <div class="ctx2">
+   <div class="panel">
+    <h3>La basura vuelve después de cada limpieza</h3>
+    <p class="sub">Hechos registrados en el cauce, del más reciente al más antiguo</p>
+    <ol class="tl">
+     <li><time>22 oct 2026</time>Defensa Civil informa que vuelven a botar escombros pocos días después de cada descolmatación y advierte que podrían taparse los canales de desvío. <a href="https://canaln.pe/peru/trujillo-arrojan-desmonte-y-basura-quebrada-san-ildefonso-n495808" target="_blank" rel="noopener">Canal N</a></li>
+     <li><time>1 mar 2026</time>La ANIN reconoce que el proyecto solo mitigará parcialmente un Niño; la obra, iniciada en oct. 2023, iba en 70 %. <a href="https://elbuho.pe/?p=414585" target="_blank" rel="noopener">El Búho</a></li>
+     <li><time>21 ene 2026</time>El Gobierno Regional limpia unos 220 m de la cuenca baja, retira unas 12 t de residuos y planea una poza de sedimentación de 17 mil m³. <a href="https://diariocorreo.pe/edicion/la-libertad/la-libertad-gobierno-regional-de-la-libertad-despliega-maquinaria-para-limpieza-de-la-quebrada-san-ildefonso-noticia/" target="_blank" rel="noopener">Diario Correo</a></li>
+     <li><time>dic 2025</time>Se anuncia el retiro de 33 t de escombros y se denuncia que invasores rellenan el cauce. <a href="https://diariocorreo.pe/noticias/quebrada-san-ildefonso/" target="_blank" rel="noopener">Diario Correo</a></li>
+     <li><time>24 ene 2025</time>Autoridades identifican "varios" puntos críticos con residuos domésticos, sin publicar cuántos. <a href="https://andina.pe/agencia/noticia-trujillo-identifican-puntos-criticos-acumulacion-residuos-quebrada-san-idelfonso-1016168.aspx" target="_blank" rel="noopener">Andina</a></li>
+     <li><time>ene 2024</time>Limpieza de Las Ánimas a Fco. de Paula con una excavadora y seis volquetes; la primera de ese tipo desde 1998. <a href="https://andina.pe/agencia/noticia-el-nino-avanzan-trabajos-limpieza-la-quebrada-san-ildefonso-trujillo-970285.aspx" target="_blank" rel="noopener">Andina</a></li>
+     <li><time>12 mar 2023</time>La quebrada se activa: 100 damnificados y calles con lodo y basura. <a href="https://andina.pe/agencia/noticia-trujillo-100-damnificados-y-numerosos-afectados-activacion-quebrada-el-porvenir-932393.aspx" target="_blank" rel="noopener">Andina</a></li>
+    </ol>
+   </div>
+   <div class="panel ref">
+    <h3>Valores de referencia de residuos</h3>
+    <p class="sub">Para comparar; los años y métodos no son iguales</p>
+    <div class="scroll"><table>
+     <thead><tr><th>Indicador</th><th class="r">Valor</th><th>Fuente</th></tr></thead>
+     <tbody>
+      <tr><td>Generación per cápita municipal, Perú</td><td class="r">0,83 kg/hab/día</td><td><a href="https://elperuano.pe/noticia/216136-situacion-actual-de-los-residuos-solidos" target="_blank" rel="noopener">SIGERSOL 2021</a></td></tr>
+      <tr><td>Generación per cápita municipal, Perú</td><td class="r">0,85 kg/hab/día</td><td><a href="https://www.congreso.gob.pe/Docs/comisiones2021/CE-seguimiento-cambio-climatico/files/minam_compressed.pdf" target="_blank" rel="noopener">MINAM, 2022</a></td></tr>
+      <tr><td>Per cápita domiciliaria, El Porvenir</td><td class="r">0,56 kg/hab/día</td><td><a href="https://sinia.minam.gob.pe/sites/default/files/sial-sialtrujillo/archivos/public/docs/4692.pdf" target="_blank" rel="noopener">Estudio 2013</a></td></tr>
+      <tr><td>Residuos domiciliarios, El Porvenir</td><td class="r">95,26 t/día</td><td><a href="https://sinia.minam.gob.pe/sites/default/files/sial-sialtrujillo/archivos/public/docs/4692.pdf" target="_blank" rel="noopener">Estudio 2013</a></td></tr>
+     </tbody>
+    </table></div>
+    <p class="sub" style="margin-top:10px">El estudio de caracterización municipal más reciente se aprobó en mayo de 2025 (<a href="https://sinia.minam.gob.pe/documentos/estudio-caracterizacion-residuos-solidos-municipales-municipalidad" target="_blank" rel="noopener">SINIA</a>); sus cifras deben leerse en ese documento antes de citarlas.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+{
+const UBIC={dentro_cauce:["Dentro del cauce","#257de0"],faja_marginal:["Faja marginal","#f47230"],borde_urbano:["Borde urbano","#00a37a"],no_determinado:["No determinado","#8b939c"]};
+const TIPO={desmonte:"Desmonte / escombros",domiciliario:"Domiciliario",mixto:"Mixto",voluminoso:"Voluminosos",otro:"Otro"};
+const SECT={el_badan:"El Badén",animas_fpaula:"Las Ánimas – Fco. de Paula",mampuesto:"Mampuesto",otro:"Otro sector"};
+const LBL={baja:"Baja",media:"Media",alta:"Alta",ninguno:"Ninguno",moscas:"Moscas",roedores:"Roedores",ambos:"Moscas y roedores",no:"No",vestigios:"Restos",activa:"Activa",si:"Sí",no_determinado:"No det."};
+const MAPS={"lab": {"SEGURIDAD: registre de día, en parejas y desde la vía pública. No entre al cauce, no confronte a nadie y no fotografíe personas ni placas de vehículos.": "nota_seguridad", "Registrador (solo iniciales)": "registrador", "Tramo o sector recorrido": "sector", "Ubicación del punto (GPS)": "ubicacion_gps", "Ubicación del punto respecto al cauce": "ubicacion_respecto_cauce", "Tipo de residuo observado": "tipo_residuo", "Especifique el otro tipo de residuo": "tipo_otro", "Largo aproximado (m)": "largo_m", "Ancho aproximado (m)": "ancho_m", "Área aproximada calculada (m²): ${area_m2}": "nota_area", "Altura aproximada de la acumulación": "altura", "Vectores observados en el momento": "vectores", "Quema o restos de quema observados": "quema", "¿Se observa relleno u ocupación de la faja o del cauce?": "relleno", "Foto del punto (sin personas ni placas)": "foto", "Observaciones (opcional)": "observaciones", "Participación voluntaria. No registre nombres, DNI ni teléfonos. Solo el perfil general del usuario.": "nota_etica", "¿La persona acepta participar en la prueba?": "consentimiento", "Perfil del usuario": "perfil", "Versión de la ficha probada": "version_probada", "Minutos que tardó en registrar un punto de prueba": "minutos", "¿Completó el registro sin ayuda del equipo?": "sin_ayuda", "Facilidad de uso (1 = muy difícil, 5 = muy fácil)": "facilidad", "Claridad de las preguntas (1 = confusas, 5 = muy claras)": "claridad", "Utilidad para reportar acumulaciones de residuos (1 = nada útil, 5 = muy útil)": "utilidad", "Después de ver el tablero: ¿entendió dónde están los puntos y cuántos hay? (1 = nada, 5 = todo)": "comprension_tablero", "¿Usaría esta ficha para reportar un punto en el futuro?": "usaria", "Incidencias o errores que ocurrieron (opcional)": "incidencias", "¿Qué cambiaría o agregaría a la ficha?": "cambio_sugerido"}, "ch": {"sector": {"El Badén": "el_badan", "Las Ánimas – Francisco de Paula": "animas_fpaula", "Mampuesto": "mampuesto", "Otro sector": "otro"}, "ubicacion_respecto_cauce": {"Dentro del cauce": "dentro_cauce", "En la faja marginal (junto al cauce)": "faja_marginal", "Borde urbano / vía pública cercana": "borde_urbano", "No determinado": "no_determinado"}, "tipo_residuo": {"Desmonte / escombros de construcción": "desmonte", "Residuos domiciliarios": "domiciliario", "Mixto": "mixto", "Voluminosos (muebles, colchones, llantas)": "voluminoso", "Otro": "otro"}, "altura": {"Baja (menos de 0,5 m)": "baja", "Media (0,5 a 1,5 m)": "media", "Alta (más de 1,5 m)": "alta"}, "vectores": {"Ninguno observado": "ninguno", "Moscas": "moscas", "Roedores": "roedores", "Moscas y roedores": "ambos"}, "quema": {"No": "no", "Restos de quema": "vestigios", "Quema activa": "activa"}, "relleno": {"Sí": "si", "No": "no", "No determinado": "no_determinado"}, "consentimiento": {"Sí, acepta": "si", "No acepta": "no"}, "perfil": {"Dirigente vecinal": "dirigente", "Vecino o vecina": "vecino", "Comerciante": "comerciante", "Estudiante u otro usuario no residente": "estudiante"}, "version_probada": {"v1 (original)": "v1", "v1.1 (con ajustes)": "v1_1"}, "sin_ayuda": {"Sí": "si", "No": "no"}, "facilidad": {"1": "1", "2": "2", "3": "3", "4": "4", "5": "5"}, "claridad": {"1": "1", "2": "2", "3": "3", "4": "4", "5": "5"}, "utilidad": {"1": "1", "2": "2", "3": "3", "4": "4", "5": "5"}, "comprension_tablero": {"1": "1", "2": "2", "3": "3", "4": "4", "5": "5"}, "usaria": {"Sí": "si", "No": "no"}}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString("es-PE",{maximumFractionDigits:d,minimumFractionDigits:0}):"–";
+const num=v=>{const n=parseFloat(String(v??"").replace(",","."));return Number.isFinite(n)?n:NaN};
+const lab=(d,k)=>d[k]||k||"";
+const fecha=s=>{const d=new Date(s);return isNaN(d)?String(s||""):d.toLocaleString("es-PE",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})};
+const precOk=p=>p.prec>0&&p.prec<=100;
+let points=[],usab=[],photos={},demo=false,selected=null;
+
+function parseCSV(text){
+ text=text.replace(/^﻿/,"");
+ const first=text.split(/\r?\n/)[0]||"";
+ const delim=[";",",","\t"].map(d=>[d,first.split(d).length]).sort((a,b)=>b[1]-a[1])[0][0];
+ const rows=[];let row=[],f="",q=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(q){if(c=='"'){if(text[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c=='"')q=true;else if(c==delim){row.push(f);f=""}
+  else if(c=="\n"||c=="\r"){if(c=="\r"&&text[i+1]=="\n")i++;row.push(f);rows.push(row);row=[];f=""}
+  else f+=c}
+ if(f||row.length){row.push(f);rows.push(row)}
+ const head=(rows.shift()||[]).map(h=>h.trim());
+ return rows.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]??"").trim()])));
+}
+function normRows(rows){return rows.map(r=>{const o={},tipos=[];
+ for(const [k,v0] of Object.entries(r)){let v=v0;
+  const m=k.match(/^_(.+)_(latitude|longitude|altitude|precision)$/);if(m){o["_"+(MAPS.lab[m[1]]||m[1])+"_"+m[2]]=v;continue}
+  const sl=k.indexOf("/");if(sl>0&&(MAPS.lab[k.slice(0,sl)]||k.slice(0,sl))=="tipo_residuo"){const opt=k.slice(sl+1);if(/^(1|true)$/i.test(v))tipos.push(MAPS.ch.tipo_residuo[opt]||opt);continue}
+  const name=MAPS.lab[k]||k,cm=MAPS.ch[name];if(cm&&cm[v]!==undefined)v=cm[v];o[name]=v}
+ if(tipos.length)o.tipo_residuo=tipos.join(" ");return o})}
+function toPoints(rows){
+ return rows.map((r,i)=>{
+  let lat=num(r._ubicacion_gps_latitude),lon=num(r._ubicacion_gps_longitude),prec=num(r._ubicacion_gps_precision);
+  if(!Number.isFinite(lat)&&r.ubicacion_gps){const p=r.ubicacion_gps.split(/\s+/);lat=num(p[0]);lon=num(p[1]);prec=num(p[3])}
+  const largo=num(r.largo_m),ancho=num(r.ancho_m);
+  return{id:"P"+(i+1),sector:r.sector||"",ubic:r.ubicacion_respecto_cauce||"no_determinado",tipos:(r.tipo_residuo||"").split(/\s+/).filter(Boolean),
+   largo,ancho,area:largo*ancho,prec,altura:r.altura,vectores:r.vectores,quema:r.quema,relleno:r.relleno,foto:r.foto||"",
+   fecha:r.inicio||r.start||r._submission_time||"",lat,lon,obs:r.observaciones||""};
+ }).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Number.isFinite(p.area)&&p.area>0);
+}
+function demoData(){
+ let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+ const u=["dentro_cauce","faja_marginal","faja_marginal","borde_urbano","dentro_cauce","no_determinado","faja_marginal","borde_urbano","dentro_cauce"];
+ const t=[["desmonte"],["desmonte","domiciliario"],["mixto"],["domiciliario"],["desmonte"],["voluminoso"],["desmonte"],["domiciliario","voluminoso"],["mixto"]];
+ points=u.map((ub,i)=>{const L=Math.round((2+rnd()*14)*2)/2,A=Math.round((1+rnd()*5)*2)/2;
+  return{id:"P"+(i+1),sector:i<5?"el_badan":"animas_fpaula",ubic:ub,tipos:t[i],largo:L,ancho:A,area:L*A,prec:4+Math.round(rnd()*8),
+  altura:["baja","media","alta"][i%3],vectores:["moscas","ninguno","ambos"][i%3],quema:i==3?"vestigios":"no",relleno:ub=="faja_marginal"?"si":"no_determinado",
+  foto:"",fecha:"",lat:-8.0705+i*0.0011+rnd()*0.0004,lon:-79.005+i*0.0007+rnd()*0.0005,obs:"Dato ficticio de ejemplo"}});
+ usab=[];demo=true;photos={};selected=null;$("status").textContent="Mostrando datos de ejemplo.";render();
+}
+function filtered(){const fs=$("selSector").value,fu=$("selUbic").value,ft=$("selTipo").value;
+ return points.filter(p=>(!fs||p.sector==fs)&&(!fu||p.ubic==fu)&&(!ft||p.tipos.includes(ft)))}
+function fillSelect(id,keys,dict){const el=$(id),cur=el.value;
+ el.innerHTML=el.options[0].outerHTML+[...new Set(keys)].map(k=>`<option value="${esc(k)}">${esc(dict[k]||k)}</option>`).join("");
+ if([...el.options].some(o=>o.value==cur))el.value=cur}
+const onClaude=()=>!!window.claude;
+function photoSrc(p){if(!p.foto)return null;if(photos[p.foto])return photos[p.foto];if(location.protocol.startsWith("http")&&!onClaude())return "../datos/fotos/"+encodeURIComponent(p.foto);return null}
+function imgHTML(p,cls){const src=photoSrc(p);
+ return src?`<img class="${cls}" alt="Foto del punto ${esc(p.id)}" loading="lazy" src="${esc(src)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'nophoto',textContent:'Foto no disponible'}))">`
+ :`<div class="nophoto">${p.foto?"Foto no cargada todavía":"Sin foto en este registro"}</div>`}
+
+/* --- mapa --- */
+let map=null,mk=null,mkById={};
+function initMap(){
+ if(!window.L){$("map").innerHTML='<div class="nophoto" style="height:100%;aspect-ratio:auto">No se pudo cargar el mapa. Revise la conexión a internet.</div>';return}
+ map=L.map("map",{scrollWheelZoom:false}).setView([-8.075,-79.0],14);
+ const calles=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"});
+ const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri"});
+ sat.addTo(map);L.control.layers({"Satélite":sat,"Calles":calles},null,{position:"topright"}).addTo(map);L.control.scale({imperial:false}).addTo(map);
+ mk=L.layerGroup().addTo(map);
+ if(onClaude())$("maptip").textContent="En este visor el fondo del mapa puede verse gris; en la web publicada se ven calles y satélite.";
+}
+function drawMap(fit){
+ if(!map)return;mk.clearLayers();mkById={};
+ const P=filtered();if(!P.length)return;
+ const maxA=Math.max(...P.map(p=>p.area));
+ P.forEach(p=>{const c=UBIC[p.ubic]?.[1]||"#8b939c";
+  const m=L.circleMarker([p.lat,p.lon],{radius:7+13*Math.sqrt(p.area/maxA),color:p.id==selected?"#111":"#fff",weight:p.id==selected?3:2,fillColor:c,fillOpacity:.88});
+  const src=photoSrc(p);
+  m.bindPopup(`${src?`<img alt="" src="${esc(src)}" onerror="this.remove()">`:""}<b>${esc(p.id)}</b> · ${esc(UBIC[p.ubic]?.[0]||p.ubic)}<br>${esc(p.tipos.map(x=>TIPO[x]||x).join(", "))} · ${fmt(p.area)} m²<br><span style="color:#5a6470">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</span>`);
+  m.on("click",()=>{selected=p.id;render(false)});m.addTo(mk);mkById[p.id]=m});
+ if(fit!==false){const b=L.latLngBounds(P.map(p=>[p.lat,p.lon]));map.fitBounds(b.pad(.3),{maxZoom:18})}
+}
+
+function render(fit){
+ $("demo").classList.toggle("on",demo);
+ const bad=points.filter(p=>!precOk(p)).length;$("gpswarn").classList.toggle("on",!demo&&bad>0);
+ $("gpswarn").textContent=bad?`Revise el GPS: ${bad} de ${points.length} punto(s) no tienen precisión válida o superan 100 m. Su posición en el mapa puede estar equivocada.`:"";
+ fillSelect("selSector",points.map(p=>p.sector),SECT);fillSelect("selUbic",points.map(p=>p.ubic),Object.fromEntries(Object.entries(UBIC).map(([k,v])=>[k,v[0]])));
+ fillSelect("selTipo",points.flatMap(p=>p.tipos),TIPO);
+ const P=filtered(),tot=P.reduce((a,p)=>a+p.area,0),inC=P.filter(p=>p.ubic=="dentro_cauce"||p.ubic=="faja_marginal");
+ const desm=P.filter(p=>p.tipos.includes("desmonte")).length,rell=P.filter(p=>p.relleno=="si").length,quem=P.filter(p=>p.quema&&p.quema!="no").length;
+ $("finding").textContent=P.length?`${P.length==1?"1 punto registrado ocupa":P.length+" puntos registrados ocupan"} unos ${fmt(tot,0)} m²; ${inC.length==1?"1 está":inC.length+" están"} dentro del cauce o en su faja marginal.`:"Todavía no hay puntos registrados.";
+ const k=[[P.length,"puntos registrados"],[fmt(tot,0)+" m²","área aproximada"],[P.length&&tot?fmt(100*inC.reduce((a,p)=>a+p.area,0)/tot,0)+" %":"–","del área en cauce o faja"],[desm,"con desmonte"],[rell,"con relleno u ocupación"],[quem,"con quema o restos"]];
+ $("kpis").innerHTML=k.map(([v,l])=>`<div class="kpi"><b class="num">${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+ $("legend").innerHTML=Object.entries(UBIC).filter(([key])=>points.some(p=>p.ubic==key)).map(([,v])=>`<span><i style="background:${v[1]}"></i>${v[0]}</span>`).join("");
+ const byU=Object.keys(UBIC).map(key=>{const g=P.filter(p=>p.ubic==key);return[key,g.reduce((a,p)=>a+p.area,0),g.length]}).filter(x=>x[2]);
+ const mU=Math.max(1,...byU.map(x=>x[1]));
+ $("barUbic").innerHTML=byU.length?byU.map(([key,a,n])=>`<div class="bar"><span>${UBIC[key][0]}</span><div class="track"><div class="fill" style="width:${100*a/mU}%;background:${UBIC[key][1]}"></div></div><span class="v">${fmt(a,0)} m² · ${n} pt.</span></div>`).join(""):'<p class="sub">Sin datos.</p>';
+ const byT=Object.keys(TIPO).map(key=>[key,P.filter(p=>p.tipos.includes(key)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+ const mT=Math.max(1,...byT.map(x=>x[1]));
+ $("barTipo").innerHTML=byT.length?byT.map(([key,n])=>`<div class="bar"><span>${TIPO[key]}</span><div class="track"><div class="fill" style="width:${100*n/mT}%;background:var(--cauce)"></div></div><span class="v">${n}</span></div>`).join(""):'<p class="sub">Sin datos.</p>';
+ $("tableSub").textContent=P.length?`${P.length} de ${points.length} puntos con los filtros actuales. Coordenadas en grados decimales (WGS 84).`:"Sin datos.";
+ $("tbody").innerHTML=P.map(p=>`<tr data-id="${esc(p.id)}" class="${p.id==selected?"sel":""}"><td><b>${esc(p.id)}</b></td><td>${esc(fecha(p.fecha))}</td><td>${esc(lab(SECT,p.sector))}</td><td>${esc(UBIC[p.ubic]?.[0]||p.ubic)}</td><td>${esc(p.tipos.map(x=>TIPO[x]||x).join(", "))}</td><td class="r">${fmt(p.area)}</td><td class="r">${p.lat.toFixed(6)}</td><td class="r">${p.lon.toFixed(6)}</td><td class="r">${precOk(p)?"±"+fmt(p.prec,0)+" m":"no válida"}</td><td>${esc(lab(LBL,p.vectores))}</td><td>${esc(lab(LBL,p.quema))}</td><td>${esc(lab(LBL,p.relleno))}</td></tr>`).join("");
+ const withPh=P.filter(p=>p.foto);
+ $("galSub").textContent=P.length?(withPh.length?`${withPh.length} de ${P.length} puntos tienen foto registrada. Toque una tarjeta para ver su ubicación en el mapa.`:"Las fotos aparecerán aquí cuando se carguen."):"Sin datos.";
+ $("gallery").innerHTML=P.map(p=>`<button class="card ${p.id==selected?"sel":""}" data-id="${esc(p.id)}">${imgHTML(p,"ph")}<div class="cb"><b>${esc(p.id)}</b> <span class="pill" style="background:${UBIC[p.ubic]?.[1]||"#8b939c"}">${esc(UBIC[p.ubic]?.[0]||p.ubic)}</span><small>${esc(p.tipos.map(x=>TIPO[x]||x).join(", "))} · ${fmt(p.area)} m²</small><small>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</small></div></button>`).join("");
+ drawMap(fit);showDetail();renderUsab();
+}
+function showDetail(){
+ const p=points.find(x=>x.id==selected),d=$("detail");
+ if(!p){d.innerHTML='<h3>Detalle del punto</h3><p class="sub">Toque un punto del mapa, una foto o una fila de la tabla.</p>';return}
+ const gm=`https://www.google.com/maps?q=${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
+ d.innerHTML=`<h3>Punto ${esc(p.id)} <span class="pill" style="background:${UBIC[p.ubic]?.[1]||"#8b939c"};vertical-align:3px">${esc(UBIC[p.ubic]?.[0]||p.ubic)}</span></h3><p class="sub">${esc(lab(SECT,p.sector))}${p.fecha?" · "+esc(fecha(p.fecha)):""}</p>${imgHTML(p,"ph")}
+ <div class="gpsbox" style="margin-top:12px">Ubicación GPS<br><b class="num">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</b><br><span style="color:${precOk(p)?"#2c6b3f":"#8a1f12"}">${precOk(p)?"Precisión ±"+fmt(p.prec,0)+" m":"Precisión no válida: revise este punto"}</span> · <a href="${gm}" target="_blank" rel="noopener">Abrir en Google Maps</a></div>
+ <dl><dt>Tipo</dt><dd>${esc(p.tipos.map(x=>TIPO[x]||x).join(", "))}</dd><dt>Medidas</dt><dd class="num">${fmt(p.largo)} × ${fmt(p.ancho)} m = ${fmt(p.area)} m²</dd><dt>Altura</dt><dd>${esc(lab(LBL,p.altura))}</dd>
+ <dt>Vectores</dt><dd>${esc(lab(LBL,p.vectores))}</dd><dt>Quema</dt><dd>${esc(lab(LBL,p.quema))}</dd><dt>Relleno</dt><dd>${esc(lab(LBL,p.relleno))}</dd>${p.obs?`<dt>Notas</dt><dd>${esc(p.obs)}</dd>`:""}</dl>`;
+}
+function renderUsab(){
+ const U=usab.filter(r=>!r.consentimiento||r.consentimiento=="si"),n=U.length;
+ if(!n){$("usabSub").textContent="Aún no hay resultados de la prueba con usuarios.";$("barUsab").innerHTML="";$("usabText").innerHTML="";return}
+ const sin=U.filter(r=>r.sin_ayuda=="si").length,us=U.filter(r=>r.usaria=="si").length;
+ const mins=U.map(r=>num(r.minutos)).filter(Number.isFinite).sort((a,b)=>a-b),med=mins.length?(mins[(mins.length-1)>>1]+mins[mins.length>>1])/2:NaN;
+ const perf={};U.forEach(r=>perf[r.perfil]=(perf[r.perfil]||0)+1);
+ $("usabSub").textContent=`${n} usuarios probaron la ficha (${Object.entries(perf).map(([k,v])=>v+" "+k).join(", ")}). ${sin} de ${n} completaron el registro sin ayuda; mediana de ${fmt(med)} min por registro; ${us} de ${n} la usarían.`;
+ $("barUsab").innerHTML=[["facilidad","Facilidad"],["claridad","Claridad"],["utilidad","Utilidad"],["comprension_tablero","Comprensión del tablero"]].filter(([key])=>U.some(r=>r[key])).map(([key,l])=>{const v=U.map(r=>num(r[key])).filter(Number.isFinite),avg=v.reduce((a,b)=>a+b,0)/v.length;
+  return`<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:${100*avg/5}%;background:var(--cauce)"></div></div><span class="v">${fmt(avg)} / 5</span></div>`}).join("");
+ const q=U.flatMap(r=>[r.cambio_sugerido,r.incidencias]).filter(x=>x&&x.trim());
+ $("usabText").innerHTML=q.length?`<p class="sub" style="margin-top:0">Comentarios textuales de los usuarios</p><ul class="quotes">${q.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:'<p class="sub">Sin comentarios escritos.</p>';
+}
+function summary(){
+ const P=filtered(),tot=P.reduce((a,p)=>a+p.area,0);
+ const lines=[demo?"ATENCIÓN: DATOS FICTICIOS DE DEMOSTRACIÓN, NO USAR EN EL INFORME":"Resumen del recorrido",`Puntos registrados: ${P.length}`,`Área total aproximada: ${fmt(tot)} m²`];
+ Object.keys(UBIC).forEach(key=>{const g=P.filter(p=>p.ubic==key);if(g.length)lines.push(`- ${UBIC[key][0]}: ${g.length} puntos, ${fmt(g.reduce((a,p)=>a+p.area,0))} m²`)});
+ Object.keys(TIPO).forEach(key=>{const c=P.filter(p=>p.tipos.includes(key)).length;if(c)lines.push(`- ${TIPO[key]}: ${c} puntos`)});
+ const bad=P.filter(p=>!precOk(p)).length;if(bad)lines.push(`Puntos con GPS sin precisión válida: ${bad}`);
+ lines.push($("usabSub").textContent);return lines.join("\n");
+}
+
+/* --- datos: archivos, carpeta datos y guardado en la web --- */
+async function fetchFirst(paths){for(const u of paths){try{const r=await fetch(u,{cache:"no-store"});if(r.ok){const t=await r.text();if(t.trim())return t}}catch(e){}}return null}
+const KEEP_P=["inicio","registrador","sector","ubicacion_respecto_cauce","tipo_residuo","largo_m","ancho_m","altura","vectores","quema","relleno","foto","observaciones","_ubicacion_gps_latitude","_ubicacion_gps_longitude","_ubicacion_gps_precision"];
+const KEEP_U=["consentimiento","perfil","version_probada","minutos","sin_ayuda","facilidad","claridad","utilidad","comprension_tablero","usaria","incidencias","cambio_sugerido"];
+const pick=(rows,keys)=>rows.map(r=>Object.fromEntries(keys.filter(k=>r[k]!=null&&r[k]!=="").map(k=>[k,String(r[k])])));
+let db=null,assets=null,canWrite=null,docRef=null,saved=null,localRows=null,localUsab=null,localName="",photoFiles={},dirty=false;
+const safeUrl=u=>typeof u=="string"&&(u.startsWith("https://")||u.startsWith("/_blob/"));
+function setMeta(t){$("metaFuente").textContent=t}
+function cloudUI(){
+ const can=!!db&&canWrite!==false;
+ $("bSave").hidden=!(can&&dirty);$("bClear").hidden=!(can&&saved&&!dirty);
+ const c=$("cloud");
+ if(!db){c.textContent="";return}
+ if(dirty)c.textContent=can?"Vista previa: estos datos están solo en tu navegador. Pulsa “Guardar en la web” para que todos los vean.":"Vista previa local: no tienes permiso para guardar en la web.";
+ else if(saved)c.textContent="Datos guardados en la web. Cualquiera con este enlace los ve.";
+ else c.textContent=can?"Aún no hay datos guardados. Carga el CSV de puntos y pulsa “Guardar en la web”.":"Aún no hay datos guardados.";
+}
+function applySaved(d){
+ saved=d;points=toPoints(pick(d.puntos||[],KEEP_P));usab=pick(d.usab||[],KEEP_U);
+ const f=d.fotos||{};photos={};for(const k of Object.keys(f))if(safeUrl(f[k]))photos[k]=f[k];
+ demo=false;selected=null;$("status").textContent=`${points.length} punto(s) guardado(s).`;
+ setMeta(`Datos actualizados el ${new Date(d.cargado).toLocaleString("es-PE",{dateStyle:"medium",timeStyle:"short"})}`);render();cloudUI();
+}
+async function initData(){
+ db=window.claude?.use?await window.claude.use("db").catch(()=>null):null;
+ if(!db){
+  const tp=await fetchFirst(["../datos/puntos.csv","datos/puntos.csv"]);
+  if(!tp){demoData();setMeta("Sin datos publicados todavía");$("status").textContent=location.protocol=="file:"?"Mostrando datos de ejemplo. Use los botones de carga.":"Mostrando datos de ejemplo: suba datos/puntos.csv para ver los reales.";return}
+  const tu=await fetchFirst(["../datos/usabilidad.csv","datos/usabilidad.csv"]);
+  points=toPoints(normRows(parseCSV(tp)));usab=tu?normRows(parseCSV(tu)):[];demo=false;
+  setMeta(`Datos de la carpeta datos: ${points.length} punto(s)`);$("status").textContent=`Cargado desde la carpeta datos: ${points.length} punto(s).`;render();return}
+ assets=await window.claude.use("assets").catch(()=>null);
+ const user=await window.claude.use("user").catch(()=>null);
+ canWrite=user?await user.can("data.write").catch(()=>null):null;
+ docRef=db.doc("datasets/actual");
+ let got=false;const timer=setTimeout(()=>{if(!got){if(!points.length)demoData();$("status").textContent="No se pudo leer los datos guardados todavía.";cloudUI()}},10000);
+ docRef.onSnapshot(snap=>{
+  if(snap.metadata.fromCache&&!snap.exists)return;
+  got=true;clearTimeout(timer);
+  if(dirty){saved=snap.exists?snap.data():null;cloudUI();return}
+  if(snap.exists)applySaved(snap.data());
+  else{saved=null;demoData();setMeta("Sin datos guardados todavía");cloudUI()}
+ },e=>{got=true;clearTimeout(timer);if(!points.length)demoData();$("status").textContent="No se pudo conectar con los datos guardados.";db=null;cloudUI()});
+}
+function readFile(file,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.readAsText(file,"utf-8")}
+$("fPuntos").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;readFile(f,t=>{try{const rows=normRows(parseCSV(t));localRows=rows;localName=f.name;points=toPoints(rows);if(demo){usab=[];demo=false}selected=null;dirty=true;
+ $("status").textContent=`${f.name}: ${rows.length} registros leídos, ${points.length} completos.`+(points.length?"":" Revise que el CSV venga de la ficha de puntos.");setMeta(`Vista previa de ${f.name}`);render();cloudUI()}catch(err){$("status").textContent="No se pudo leer el archivo: "+err.message}})});
+$("fUsab").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;readFile(f,t=>{try{usab=normRows(parseCSV(t));localUsab=usab;if(demo){points=[];demo=false}dirty=true;render(false);cloudUI()}catch(err){$("status").textContent="No se pudo leer la usabilidad: "+err.message}})});
+$("fFotos").addEventListener("change",e=>{[...e.target.files].forEach(f=>{photos[f.name]=URL.createObjectURL(f);photoFiles[f.name]=f});if(e.target.files.length){dirty=true;$("status").textContent=`${e.target.files.length} foto(s) cargada(s).`;render(false);cloudUI()}});
+$("bSave").addEventListener("click",async()=>{
+ const b=$("bSave");b.disabled=true;b.textContent="Guardando…";
+ try{
+  const fotos={...(saved?.fotos||{})};
+  if(assets){const need=new Set(points.map(p=>p.foto).filter(Boolean));
+   for(const [name,file] of Object.entries(photoFiles)){if(!need.has(name)||safeUrl(fotos[name]))continue;b.textContent=`Subiendo ${name}…`;const r=await assets.upload(file);if(safeUrl(r.url))fotos[name]=r.url}}
+  const body={puntos:localRows?pick(localRows,KEEP_P):(saved?.puntos||[]),usab:pick(localUsab??(saved?.usab||[]),KEEP_U),fotos,fuente:localName||saved?.fuente||"CSV",cargado:new Date().toISOString()};
+  await docRef.set(body);dirty=false;photoFiles={};localRows=null;localUsab=null;applySaved(body);
+ }catch(e){$("cloud").textContent="No se pudo guardar: "+(e?.code==="quota_exceeded"?"se llenó el espacio disponible.":e?.code==="invalid_argument"?"no tienes permiso o los datos son demasiado grandes.":"intenta de nuevo.")}
+ b.disabled=false;b.textContent="Guardar en la web";cloudUI();
+});
+let clearArm=false;
+$("bClear").addEventListener("click",async()=>{
+ const b=$("bClear");
+ if(!clearArm){clearArm=true;b.textContent="¿Seguro? Pulsa otra vez para borrar";setTimeout(()=>{clearArm=false;b.textContent="Borrar datos guardados"},4000);return}
+ clearArm=false;b.textContent="Borrar datos guardados";try{await docRef.delete()}catch(e){$("cloud").textContent="No se pudo borrar."}
+});
+$("bDemo").addEventListener("click",demoData);
+["selSector","selUbic","selTipo"].forEach(id=>$(id).addEventListener("change",()=>render()));
+$("bReset").addEventListener("click",()=>{["selSector","selUbic","selTipo"].forEach(id=>$(id).value="");render()});
+const pickId=id=>{selected=id;render(false);const m=mkById[id];if(m&&map){map.setView(m.getLatLng(),Math.max(map.getZoom(),17));m.openPopup()}};
+$("tbody").addEventListener("click",e=>{const tr=e.target.closest("tr");if(tr)pickId(tr.dataset.id)});
+$("gallery").addEventListener("click",e=>{const c=e.target.closest(".card");if(c){pickId(c.dataset.id);$("map").scrollIntoView({behavior:"smooth",block:"center"})}});
+$("bCopy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(summary());$("bCopy").textContent="Resumen copiado"}catch{$("bCopy").textContent="No se pudo copiar"}setTimeout(()=>$("bCopy").textContent="Copiar resumen para el informe",2000)});
+initMap();initData();
+}
+</script>
+</body>
+</html>

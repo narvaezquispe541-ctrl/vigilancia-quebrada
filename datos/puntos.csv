@@ -1,0 +1,7 @@
+﻿inicio;sector;ubicacion_respecto_cauce;tipo_residuo;largo_m;ancho_m;altura;vectores;quema;relleno;foto;observaciones;_ubicacion_gps_latitude;_ubicacion_gps_longitude;_ubicacion_gps_precision
+2026-12-09T17:59:41.497-05:00;animas_fpaula;faja_marginal;mixto;14.0;5.0;media;ninguno;no;si;1796858135454.jpg;Se observan bolsas de basura y desmonte;-8.0612;-78.99785;31.697
+2026-12-09T18:16:39.517-05:00;mampuesto;faja_marginal;mixto;22.0;4.0;baja;ninguno;no;si;1796859073138.jpg;No hay;-8.07145;-79.0089;72.9
+2026-12-09T18:39:24.726-05:00;el_badan;borde_urbano;domiciliario;8.0;3.5;media;moscas;no;no;1796860010428.jpg;Acomulacion de Basura;-8.0674;-79.003153;18.88
+2026-12-09T18:48:34.612-05:00;el_badan;faja_marginal;domiciliario voluminoso;4.0;5.0;baja;ninguno;vestigios;si;1796860539803.jpg;Quema de basura;-8.06815;-79.0024;48.9
+2026-12-09T18:59:54.897-05:00;el_badan;dentro_cauce;desmonte;8.0;6.0;media;ninguno;no;si;1796861002854.jpg;;-8.06685;-79.002106;42.5
+2026-12-09T19:09:40.145-05:00;otro;faja_marginal;voluminoso;9.0;4.0;alta;ninguno;no;si;1796861461052.jpg;Desmonte cerca al cauce;-8.0489;-78.991205;48.9
